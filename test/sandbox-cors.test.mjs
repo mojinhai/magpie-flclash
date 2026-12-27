@@ -30,7 +30,8 @@ test('commands require the per-host token; ui.html serves it via %%FC_TOKEN%% pl
 })
 
 test('page sends X-FC-Token header and keeps error banners sticky', () => {
-  assert.ok(page.includes("'X-FC-Token': window.__FC_TOKEN__ || ''"))
+  assert.ok(page.includes("'X-FC-Token': token || ''"))
+  assert.ok(page.includes('sendCmdWithTokenRefresh(cmd, args)'))
   assert.ok(page.includes('stickyBanner'))
   assert.ok(page.includes("stickyBanner = '✗ 命令发送失败：'"))
 })

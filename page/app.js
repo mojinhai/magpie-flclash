@@ -42,6 +42,34 @@
   // 不再用全局 busy 锁死：多个命令可以并发（切换节点不用等测速/其它命令返回）；
   // 只有「正在测速」这种长命令单独由按钮自己的 disabled 管。
   let stickyBanner = '';
+  function extractServiceToken(html) {
+    const m = String(html || '').match(/window\.__FC_TOKEN__\s*=\s*"([0-9a-f]+)"/);
+    return m ? m[1] : '';
+  }
+  function postCmdRaw(cmd, args, token) {
+    return fetch('api/cmd', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-FC-Token': token || '' },
+      body: JSON.stringify({ action: cmd, args: args || {} }),
+    });
+  }
+  async function sendCmdWithTokenRefresh(cmd, args) {
+    const oldToken = window.__FC_TOKEN__ || '';
+    let res = await postCmdRaw(cmd, args, oldToken);
+    if (res.status === 403) {
+      // 插件刚更新/宿主重启后换了新的 serviceToken，而 Magpie 的 keepAlive 让页面还留着旧 HTML。
+      // 自动拉一次最新页面 HTML 提取新令牌并重试一次，用户无需手动重启 Magpie。
+      try {
+        const htmlRes = await fetch('?fc_token_refresh=' + Date.now(), { cache: 'no-store' });
+        const fresh = extractServiceToken(await htmlRes.text());
+        if (fresh && fresh !== oldToken) {
+          window.__FC_TOKEN__ = fresh;
+          res = await postCmdRaw(cmd, args, fresh);
+        }
+      } catch (e) {}
+    }
+    return res;
+  }
   async function send(cmd, args) {
     pending += 1;
     stickyBanner = '';
@@ -60,11 +88,7 @@
       // 所以每次点节点/模式都要等核心重启 5~10 秒。
       // Magpie 的插件页在 sandbox 里（不透明源, Origin: null）：fetch 必须带令牌头，
       // 服务端按 Origin: null 回 CORS 头并处理 OPTIONS 预检。
-      const res = await fetch('api/cmd', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-FC-Token': window.__FC_TOKEN__ || '' },
-        body: JSON.stringify({ action: cmd, args: args || {} }),
-      });
+      const res = await sendCmdWithTokenRefresh(cmd, args);
       const out = await res.json().catch(() => null);
       if (out && out.ok === false && out.error && out.error.message) { stickyBanner = '✗ ' + out.error.message; banner(stickyBanner); }
       return out;
