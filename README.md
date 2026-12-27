@@ -38,19 +38,26 @@ magpie plugin add --yes github:mojinhai/magpie-flclash
 2. 打开侧边栏「代理中心」（标题可能显示为 FlClash 代理）→ **配置** 页签 → 添加你自己的订阅链接或粘贴 Clash YAML。
 3. 勾选「接管 Magpie 全局代理」（默认开启）即可让 Magpie 的模型请求走代理；不接管时，可在「分流」页签只给指定供应商分配节点，或在 Magpie 供应商设置里把代理自定义为 `http://127.0.0.1:18090`。
 
-> **mihomo 核心说明**：仓库自带 macOS arm64 版 `bin/mihomo`。Windows（x64/arm64）、Linux（x64/arm64）、macOS x64 首次启动时若找不到本机核心，会**自动从 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) 官方 Release（v1.19.33）下载对应核心**，缓存在 `~/.config/magpie/flclash-plugin/core/` 下，之后更新插件不会重复下载。离线环境也可自行下载后通过插件选项 `corePath` 指定绝对路径。
+> **能不能直接用 GitHub 链接（`github:mojinhai/magpie-flclash`）安装？**
+> - **电脑（Windows / macOS / Linux）**：**可以，装完就能跑**。仓库里只自带了 macOS arm64 的 `bin/mihomo`，其它平台首次启动会自动从官方下载对应核心（下面说明）。
+> - **Android root 手机**：**可以用 GitHub 链接安装，但启动核心前多一步 root 命令**。v1.0.2 起在 Android/Linux 上会自动识别并跳过仓库里自带的 Mac 版核心，改为自动下载官方 `android-arm64` 核心；下载后第一次运行前执行一次 root `chcon` 改标签即可（具体路径会显示在插件错误横幅里，见下方「Android SELinux 执行权限」）。
+> - **Android 无 root 手机（targetSdk 34 / Android 10+）**：**不能用 GitHub 链接直接跑核心，用 zip 导入也一样跑不了**——Android 系统 SELinux 禁止私有目录执行未授权标签的二进制，必须 root 改标签。
 >
-> **手机（Android / magpie-android，推荐新手用这个）**：不想在手机上下载 GitHub Release 核心、或者手机直连 GitHub 慢时，直接下载 **[最新 Release 里的 `magpie-flclash-android-arm64-v1.0.1.zip`](https://github.com/mojinhai/magpie-flclash/releases/tag/v1.0.1)**——它已经内置了官方 `mihomo-android-arm64-v8` 核心（替换了 Mac 版，包更小、导入即跑，无需再联网拉核心）。
+> **mihomo 核心说明**：仓库自带 macOS arm64 版 `bin/mihomo`。Windows（x64/arm64）、Linux（x64/arm64）、macOS x64、Android arm64 首次启动时若找不到**本机格式**核心，会**自动从 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) 官方 Release（v1.19.33）下载对应核心**，缓存在 `~/.config/magpie/flclash-plugin/core/` 下，之后更新插件不会重复下载。离线环境也可自行下载后通过插件选项 `corePath` 指定绝对路径。
+>
+> **手机（Android / magpie-android）**：不想在手机上下载 GitHub Release 核心、或者手机直连 GitHub 慢时，直接下载 **[最新 Release 里的 `magpie-flclash-android-arm64-v1.0.2.zip`](https://github.com/mojinhai/magpie-flclash/releases/tag/v1.0.2)**——它已经内置了官方 `mihomo-android-arm64-v8` 核心（替换了 Mac 版，导入就有 Android 核心、无需再联网拉核心；root 手机仍需按下面一节做一次 `chcon` 标签修改）。
 >
 > 手机端安装步骤（`yqing004-boop/magpie-android` 实测源码流程）：
 > 1. 把 zip 放进手机 `Download/`（或任意一个文件夹里，数据线拷入、文件传输助手保存都行）。
-> 2. 打开 Magpie 手机版 → 菜单/工具箱里选 **导入本地插件** → 系统文件夹选择器选 **zip 所在的那个文件夹**（如 `Download`）→ 在弹出的多选列表里**勾选 `magpie-flclash-android-arm64-v1.0.1.zip`** → 确定。
+> 2. 打开 Magpie 手机版 → 菜单/工具箱里选 **导入本地插件** → 系统文件夹选择器选 **zip 所在的那个文件夹**（如 `Download`）→ 在弹出的多选列表里**勾选 `magpie-flclash-android-arm64-v1.0.2.zip`** → 确定。
 > 3. 出现安全扫描警告弹窗时点「确认安装」（因为包里有 mihomo 二进制与地理数据文件）。
 > 4. 到手机 Magpie 的 **工具箱** 里点「代理中心」（或 FlClash 代理），添加自己的订阅、切到「规则/全局」，确认核心状态为运行中（监听 `18090`）。
 >
 > **Android SELinux 执行权限（重要，2026-12-27 小米 14 Pro / Android 16 真机实测）**：
 > Android 10+ 的 SELinux 策略禁止 `targetSdk 34` 的应用直接 `exec` 私有目录里标签为 `app_data_file` 的文件（即使 `chmod 755` 也会报 `EACCES: permission denied, posix_spawn`，avc 日志为 `denied { execute_no_trans } ... tcontext=u:object_r:app_data_file:s0`）。而标签为 `apk_data_file` 的二进制可以被 `untrusted_app` 域正常域转换执行。
-> - **有 root（KernelSU / Magisk）的手机（已实测通过）**：装好后对插件目录里的 `bin/mihomo` 执行一次改标签命令即可，重启核心/重启 Magpie 标签不会丢：
+> - **有 root（KernelSU / Magisk）的手机（已实测通过）**：装好后执行一次改标签命令即可，重启核心/重启 Magpie 标签不会丢：
+>   - 若是通过 **GitHub 链接**安装（核心被自动下载到缓存目录）：对错误横幅里提示的路径执行 `chcon`（一般是 `/data/data/com.magpie.android/files/magpie/data/flclash-plugin/core/android-arm64/mihomo`）。
+>   - 若是通过 **内置核心 zip** 导入：对插件目录的 `bin/mihomo` 执行（用 `ls` 看 `plugins-local/` 下实际目录名）：
 >   ```bash
 >   su -c 'chcon u:object_r:apk_data_file:s0 /data/data/com.magpie.android/files/magpie/data/plugins-local/<解压后的目录名>/bin/mihomo'
 >   ```

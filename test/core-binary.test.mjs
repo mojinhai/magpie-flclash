@@ -9,9 +9,36 @@ import { pickCoreBinary } from '../lib/mihomo.js'
 function tempRoot({ files = [] } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'magpie-flclash-test-'))
   fs.mkdirSync(path.join(root, 'bin'), { recursive: true })
-  for (const [name, body] of files) fs.writeFileSync(path.join(root, 'bin', name), body)
+  const ELF = Buffer.from([0x7f, 0x45, 0x4c, 0x46])
+  const MZ = Buffer.from([0x4d, 0x5a, 0, 0])
+  const MACHO = Buffer.from([0xcf, 0xfa, 0xed, 0xfe])
+  for (const [name, body] of files) {
+    let data = body
+    if (body === 'ELF') data = ELF
+    if (body === 'MZ') data = MZ
+    if (body === 'MACHO') data = MACHO
+    fs.writeFileSync(path.join(root, 'bin', name), data)
+  }
   return root
 }
+
+test('android and linux skip a bundled macOS Mach-O bin/mihomo so auto-download can fetch the right ELF core', async () => {
+  const androidRoot = tempRoot({ files: [['mihomo', 'MACHO']] })
+  await assert.rejects(pickCoreBinary({ platform: 'android', rootDir: androidRoot }), /android/)
+
+  const linuxRoot = tempRoot({ files: [['mihomo', 'MACHO'], ['mihomo-linux', 'ELF']] })
+  const got = await pickCoreBinary({ platform: 'linux', rootDir: linuxRoot })
+  assert.equal(path.basename(got), 'mihomo-linux')
+
+  const androidWithElf = tempRoot({ files: [['mihomo', 'ELF']] })
+  const elfGot = await pickCoreBinary({ platform: 'android', rootDir: androidWithElf })
+  assert.equal(path.basename(elfGot), 'mihomo')
+})
+
+test('win32 skips an ELF binary named mihomo.exe and waits for download', async () => {
+  const root = tempRoot({ files: [['mihomo.exe', 'ELF']] })
+  await assert.rejects(pickCoreBinary({ platform: 'win32', rootDir: root }), /win32/)
+})
 
 test('win32 picks bin/mihomo.exe when present', async () => {
   const root = tempRoot({ files: [['mihomo.exe', 'x'], ['mihomo', 'x']] })
