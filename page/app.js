@@ -146,7 +146,8 @@
     const badge = $('badge');
     badge.textContent = running ? (st.ready === false ? '启动中' : '运行中') : (st.starting ? '启动中' : '已停止');
     badge.className = 'fc-chip ' + (running ? 'on' : 'off');
-    banner(S.error || (st.lastError && running === false) || stickyBanner || '');
+    const rawBanner = S.error || (st.lastError && running === false ? String(st.lastError) : '') || stickyBanner || '';
+    banner(typeof rawBanner === 'string' && rawBanner !== 'true' && rawBanner !== 'false' ? rawBanner : '');
 
     $('coreState').textContent = running ? (st.coreVersion || '运行中') : '已停止';
     $('coreVersion').textContent = st.coreVersion || (st.platform ? '平台 ' + st.platform : '');

@@ -148,11 +148,7 @@ body { margin: 0; padding: 18px; color: var(--fg); font: 14px/1.5 system-ui, -ap
 .fc-foot { margin-top: 18px; font-size: 11px; color: var(--muted); text-align: center; }
 .fc-prov-select { max-width: 300px; min-width: 170px; flex: 0 1 280px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--fg); font: inherit; font-size: 12px; }
 .fc-prov-select option { color: var(--fg); background: var(--bg); }
-.fc-prov-row { flex-wrap: wrap; }
-.fc-prov-row .fc-item-main { flex: 1 1 180px; min-width: 140px; }
+.fc-prov-row { flex-direction: column; align-items: stretch; gap: 8px; }
+.fc-prov-row .fc-item-main { flex: 0 0 auto; width: 100%; min-width: 0; }
 .fc-prov-row .fc-item-name { overflow-wrap: anywhere; }
-.fc-prov-row .fc-prov-select { flex: 1 1 200px; width: 100%; max-width: 340px; }
-@media (max-width: 560px) {
-  .fc-prov-row { flex-direction: column; align-items: stretch; gap: 8px; }
-  .fc-prov-row .fc-prov-select { width: 100%; max-width: none; flex: 0 0 auto; }
-}
+.fc-prov-row .fc-prov-select { flex: 0 0 auto; width: 100%; max-width: 100%; min-width: 0; }

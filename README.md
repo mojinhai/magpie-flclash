@@ -45,11 +45,11 @@ magpie plugin add --yes github:mojinhai/magpie-flclash
 >
 > **mihomo 核心说明**：仓库自带 macOS arm64 版 `bin/mihomo`。Windows（x64/arm64）、Linux（x64/arm64）、macOS x64、Android arm64 首次启动时若找不到**本机格式**核心，会**自动从 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) 官方 Release（v1.19.33）下载对应核心**，缓存在 `~/.config/magpie/flclash-plugin/core/` 下，之后更新插件不会重复下载。离线环境也可自行下载后通过插件选项 `corePath` 指定绝对路径。
 >
-> **手机（Android / magpie-android）**：不想在手机上下载 GitHub Release 核心、或者手机直连 GitHub 慢时，直接下载 **[最新 Release 里的 `magpie-flclash-android-arm64-v1.0.5.zip`](https://github.com/mojinhai/magpie-flclash/releases/tag/v1.0.5)**——它已经内置了官方 `mihomo-android-arm64-v8` 核心（替换了 Mac 版，导入就有 Android 核心、无需再联网拉核心；root 手机仍需按下面一节做一次 `chcon` 标签修改）。
+> **手机（Android / magpie-android）**：不想在手机上下载 GitHub Release 核心、或者手机直连 GitHub 慢时，直接下载 **[最新 Release 里的 `magpie-flclash-android-arm64-v1.0.6.zip`](https://github.com/mojinhai/magpie-flclash/releases/tag/v1.0.6)**——它已经内置了官方 `mihomo-android-arm64-v8` 核心（替换了 Mac 版，导入就有 Android 核心、无需再联网拉核心；root 手机仍需按下面一节做一次 `chcon` 标签修改）。
 >
 > 手机端安装步骤（`yqing004-boop/magpie-android` 实测源码流程）：
 > 1. 把 zip 放进手机 `Download/`（或任意一个文件夹里，数据线拷入、文件传输助手保存都行）。
-> 2. 打开 Magpie 手机版 → 菜单/工具箱里选 **导入本地插件** → 系统文件夹选择器选 **zip 所在的那个文件夹**（如 `Download`）→ 在弹出的多选列表里**勾选 `magpie-flclash-android-arm64-v1.0.5.zip`** → 确定。
+> 2. 打开 Magpie 手机版 → 菜单/工具箱里选 **导入本地插件** → 系统文件夹选择器选 **zip 所在的那个文件夹**（如 `Download`）→ 在弹出的多选列表里**勾选 `magpie-flclash-android-arm64-v1.0.6.zip`** → 确定。
 > 3. 出现安全扫描警告弹窗时点「确认安装」（因为包里有 mihomo 二进制与地理数据文件）。
 > 4. 到手机 Magpie 的 **工具箱** 里点「代理中心」（或 FlClash 代理），添加自己的订阅、切到「规则/全局」，确认核心状态为运行中（监听 `18090`）。
 >
