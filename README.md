@@ -40,7 +40,18 @@ magpie plugin add --yes github:mojinhai/magpie-flclash
 
 > **mihomo 核心说明**：仓库自带 macOS arm64 版 `bin/mihomo`。Windows（x64/arm64）、Linux（x64/arm64）、macOS x64 首次启动时若找不到本机核心，会**自动从 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) 官方 Release（v1.19.33）下载对应核心**，缓存在 `~/.config/magpie/flclash-plugin/core/` 下，之后更新插件不会重复下载。离线环境也可自行下载后通过插件选项 `corePath` 指定绝对路径。
 >
-> **手机（Android / magpie-android）**：Android 端需 ARM64 核心，首次启动会自动下载 `mihomo-android-arm64-v8`（或手动放入 `bin/mihomo` 并用 `corePath` 指定）。手机版 Magpie 没有桌面版的「全局代理」设置，因此「接管 Magpie 全局代理」在手机上不会改写系统代理——核心起来后监听 `http://127.0.0.1:18090`，可在需要走代理的应用里手动填该 HTTP/SOCKS5 混合端口（例如系统 Wi-Fi 代理或支持代理的客户端）。
+> **手机（Android / magpie-android，推荐新手用这个）**：不想在手机上下载 GitHub Release 核心、或者手机直连 GitHub 慢时，直接下载 **[v1.0.0 Release 里的 `magpie-flclash-android-arm64-v1.0.0.zip`](https://github.com/mojinhai/magpie-flclash/releases/tag/v1.0.0)**——它已经内置了官方 `mihomo-android-arm64-v8` 核心（替换了 Mac 版，包更小、导入即跑，无需再联网拉核心）。
+>
+> 手机端安装步骤（`yqing004-boop/magpie-android` 实测源码流程）：
+> 1. 把 zip 放进手机 `Download/`（或任意一个文件夹里，数据线拷入、文件传输助手保存都行）。
+> 2. 打开 Magpie 手机版 → 菜单/工具箱里选 **导入本地插件** → 系统文件夹选择器选 **zip 所在的那个文件夹**（如 `Download`）→ 在弹出的多选列表里**勾选 `magpie-flclash-android-arm64-v1.0.0.zip`** → 确定。
+> 3. 出现安全扫描警告弹窗时点「确认安装」（因为包里有 mihomo 二进制与地理数据文件）。
+> 4. 到手机 Magpie 的 **工具箱** 里点「代理中心」（或 FlClash 代理），添加自己的订阅、切到「规则/全局」，确认核心状态为运行中（监听 `18090`）。
+>
+> 手机版 Magpie 本身**没有桌面版的「全局代理」设置 UI**，手机上让别的 App 走这个代理的方法：
+> - 最简单：Android **Wi-Fi → 修改网络 → 高级选项 → 代理 → 手动**，主机名填 `127.0.0.1`、端口填 `18090`（mihomo 就跑在手机本机，本机回环即可代理整台手机的 HTTP/HTTPS；用完把 Wi-Fi 代理改回「无」即可）。注意：直连模式下浏览器/其他 App 通过 Wi-Fi 代理访问境外站点会失败，测速时把模式切成「规则」或「全局」。
+> - 或在支持自定义代理的 App 里填 `http://127.0.0.1:18090`（HTTP）或 `socks5://127.0.0.1:18090`（混合端口）。
+> - 如果手机 Magpie 的 `settings.json` 正好在插件能读到的配置目录下，插件的「接管 Magpie 全局代理」会直接生效（关闭插件或停用插件时自动恢复原值）。
 
 ## 插件配置（可选）
 
