@@ -394,7 +394,7 @@
     if (!list.length) { box.textContent = '没有读到 Magpie 的供应商（providers.json）。'; return; }
     list.forEach((p) => {
       const row = document.createElement('div');
-      row.className = 'fc-item';
+      row.className = 'fc-item fc-prov-row';
       const main = document.createElement('div');
       main.className = 'fc-item-main';
       const title = document.createElement('div'); title.className = 'fc-item-name';
