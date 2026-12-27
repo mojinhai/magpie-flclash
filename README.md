@@ -62,7 +62,7 @@ magpie plugin add --yes github:mojinhai/magpie-flclash
 >   su -c 'chcon u:object_r:apk_data_file:s0 /data/data/com.magpie.android/files/magpie/data/plugins-local/<解压后的目录名>/bin/mihomo'
 >   ```
 >   若是自己手动 root 解压到 `plugins-local/`（`unzip` 默认目录名为 `magpie-flclash`），还需 `chown -R <app_uid>:<app_uid>` 并 `chmod 755 bin/mihomo`。
-> - **无 root 的 Android 10+ 手机（targetSdk 34）**：系统 SELinux 不允许私有目录 `exec`，插件无需 root 的自动下载核心也受同一限制；这是系统安全策略，不是 chmod 问题。可在 Magpie Android 里把 `targetSdk` 降级或借助已签名/官方 `corePath` 可执行目录方案。
+> - **非 bun 版 Magpie 手机（targetSdk ≤ 28，如红米 marble 实测）**：**不需要 root 也能直接跑核心**。这类 Magpie 安装包本身把 `targetSdk` 定在 28 以兼容私有目录执行（见 `GatewayService.java`），安卓允许 `targetSdk ≤ 28` 的应用执行私有目录二进制，GitHub 链接装完即可运行，无需 `chcon`。
 > - 插件在检测到 Android `EACCES` 时会在错误横幅里直接给出上述命令提示，不会卡满 30 秒超时。
 >
 > 手机上让别的 App 走这个代理的方法：
