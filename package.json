@@ -14,8 +14,13 @@
       "titles": { "zh": "代理中心", "zh-TW": "代理中心", "ja": "プロキシ" },
       "file": "page/index.html",
       "icon": "page/icon.svg",
-      "keepAlive": true
+      "keepAlive": true,
+      "service": { "port": 3488, "option": "port" }
     },
+    "options": { "port": 3488 },
     "permissions": []
+  },
+  "scripts": {
+    "test": "node --test"
   }
 }

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>代理中心</title>
+  <script>try { var fcTheme = localStorage.getItem('fc_theme'); if (fcTheme === 'light' || fcTheme === 'dark') document.documentElement.setAttribute('data-theme', fcTheme); } catch (e) {}</script>
+  <script>window.__FC_TOKEN__ = "%%FC_TOKEN%%";</script>
+  <link rel="stylesheet" href="style.css?v=9">
+  <script src="app.js?v=9" defer></script>
+</head>
+<body>
+<main id="app">
+  <header class="fc-head">
+    <div class="fc-brand">
+      <h1>代理中心</h1>
+      <p class="fc-sub">Magpie 内置 FlClash 代理 · 规则分流 · 节点切换</p>
+    </div>
+    <div class="fc-head-right">
+      <span id="badge" class="fc-chip">载入中…</span>
+      <select id="themeSelect" class="fc-theme" title="主题" aria-label="主题">
+        <option value="auto">主题：自动</option>
+        <option value="light">主题：浅色</option>
+        <option value="dark">主题：暗色</option>
+      </select>
+      <button type="button" class="fc-btn" data-cmd="status" title="刷新状态">↻ 刷新</button>
+    </div>
+  </header>
+
+  <div id="banner" class="fc-banner" hidden></div>
+
+  <nav class="fc-tabs">
+    <button type="button" class="fc-tab active" data-tab="overview">概览</button>
+    <button type="button" class="fc-tab" data-tab="profiles">配置</button>
+    <button type="button" class="fc-tab" data-tab="nodes">节点</button>
+    <button type="button" class="fc-tab" data-tab="providers">分流</button>
+    <button type="button" class="fc-tab" data-tab="logs">日志</button>
+  </nav>
+
+  <section id="tab-overview" class="fc-tabpane active">
+    <div class="fc-row">
+      <div class="fc-card">
+        <span class="fc-label">核心</span>
+        <strong id="coreState" class="fc-value">—</strong>
+        <span id="coreVersion" class="fc-note"></span>
+      </div>
+      <div class="fc-card">
+        <span class="fc-label">模式</span>
+        <strong id="modeValue" class="fc-value">—</strong>
+        <div class="fc-seg" id="modeSeg">
+          <button type="button" data-mode="rule">规则</button>
+          <button type="button" data-mode="global">全局</button>
+          <button type="button" data-mode="direct">直连</button>
+        </div>
+      </div>
+      <div class="fc-card">
+        <span class="fc-label">当前配置</span>
+        <strong id="profileValue" class="fc-value">—</strong>
+        <span id="portValue" class="fc-note"></span>
+      </div>
+      <div class="fc-card">
+        <span class="fc-label">实时流量</span>
+        <strong id="trafficValue" class="fc-value">—</strong>
+        <span id="totalValue" class="fc-note"></span>
+      </div>
+    </div>
+
+    <div class="fc-current" id="currentNodes">
+      <span class="fc-current-icon">◉</span>
+      <span class="fc-current-text">代理：<strong id="currentNodeName">—</strong></span>
+      <span class="fc-current-src" id="currentNodeSrc"></span>
+    </div>
+
+    <div class="fc-row fc-row-actions">
+      <button type="button" id="coreToggle" class="fc-btn primary" data-cmd="core.start">启动</button>
+      <button type="button" class="fc-btn" data-cmd="core.restart">重启</button>
+    </div>
+
+    <div class="fc-settings">
+      <label class="fc-switch">
+        <input type="checkbox" id="takeOver"><i></i><span>接管 Magpie 全局代理</span>
+      </label>
+      <label class="fc-switch">
+        <input type="checkbox" id="autoStart"><i></i><span>启动时自动连接</span>
+      </label>
+      <p class="fc-note" id="proxyLine">Magpie 代理：—</p>
+      <p class="fc-note">关闭"接管"会恢复你原来的 Magpie 代理设置，不影响其他插件。</p>
+      <details class="fc-help">
+        <summary>想给每个供应商单独指定节点？</summary>
+        <div class="fc-help-body">
+          <p>打开上面的 <b>分流</b> 页签：每个 Magpie 供应商一行，选一个节点即可（A 供应商走 A 节点，B 供应商走 B 节点）。插件会给该供应商开一个独立的本地端口并把该端口固定到所选节点，同时写入 Magpie <code>providers.json</code> 的 <code>proxy</code> 字段。</p>
+          <p>没指定的供应商继续跟随全局代理（走 <code>http://127.0.0.1:18090</code> 主端口，按规则分流）。</p>
+          <p class="fc-note">停用插件时 watchdog 会把全局 proxy 和这些供应商的 proxy 一起恢复，不会留下指向死端口的配置。这是供应商级设置，同一供应商下的多个账号共用一个出口。</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="tab-profiles" class="fc-tabpane">
+    <div class="fc-form">
+      <label>订阅名称 <input type="text" id="pfName" placeholder="可选"></label>
+      <label>订阅链接 <input type="text" id="pfUrl" placeholder="https://..."></label>
+      <label>或粘贴 YAML <textarea id="pfContent" rows="3" placeholder="proxies: ..."></textarea></label>
+      <button type="button" class="fc-btn primary" id="pfAdd">添加配置</button>
+    </div>
+    <div id="pfList" class="fc-list"></div>
+  </section>
+
+  <section id="tab-nodes" class="fc-tabpane">
+    <div class="fc-bar">
+      <label>分组 <select id="groupSelect"></select></label>
+      <div class="fc-sort" id="sortSeg" role="group" aria-label="节点排序">
+        <button type="button" data-sort="default">默认</button>
+        <button type="button" data-sort="delay">延迟</button>
+        <button type="button" data-sort="name">名称</button>
+      </div>
+      <button type="button" class="fc-btn" id="testGroup"><span class="fc-spin" aria-hidden="true"></span><span id="testGroupLabel">测速全部分组</span></button>
+    </div>
+    <div id="groupHint" class="fc-group-hint"></div>
+    <div id="nodeList" class="fc-list"></div>
+  </section>
+
+  <section id="tab-providers" class="fc-tabpane">
+    <p class="fc-note" style="margin-bottom:10px">给 Magpie 的每个供应商单独指定出口节点（A 供应商走 A 节点，B 供应商走 B 节点）。未指定的供应商跟随全局（走本插件主端口 + 规则分流）。选择后会重启核心加载独立本地端口（约 5~10 秒），并改写 Magpie 的 providers.json 里该供应商的 proxy 字段；如果 Magpie 正在运行，可能要在 Magpie 里重启一下让新代理生效。</p>
+    <div id="providerList" class="fc-list"></div>
+  </section>
+
+  <section id="tab-logs" class="fc-tabpane">
+    <pre id="logs" class="fc-logs"></pre>
+  </section>
+
+  <p class="fc-foot">基于 dsh-flclash (GPL-3.0) · mihomo 核心仅监听 127.0.0.1 · 不改系统代理/TUN</p>
+</main>
+</body>
+</html>

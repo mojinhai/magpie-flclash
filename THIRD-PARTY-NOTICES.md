@@ -19,9 +19,9 @@ This bundle redistributes the following third-party components.
 ## mihomo
 
 - Project: MetaCubeX/mihomo — https://github.com/MetaCubeX/mihomo
-- Version: v1.19.33, darwin arm64 build (`bin/mihomo`).
+- Version: v1.19.33, darwin arm64 build (`bin/mihomo`); on other platforms the official release archive (`MetaCubeX/mihomo` v1.19.33) is downloaded on first run and cached outside the plugin directory.
 - License: GPL-3.0.
-- Used for: `bin/mihomo`, the local proxy core launched by this plugin.
+- Used for: the local mihomo proxy core launched by this plugin.
 - Source: https://github.com/MetaCubeX/mihomo/tree/v1.19.33
 
 ## js-yaml
