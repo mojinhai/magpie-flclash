@@ -31,6 +31,8 @@ test('state slicing: ?part=nodes omits profiles/routes; unparameterized /api/sta
   assert.equal(sliced.providerRoutes, undefined, 'nodes part does not read Magpie providers.json')
   assert.equal(sliced.status.logs, undefined, 'non-log slice does not tail core.log')
   assert.deepEqual(app.calls.map((c) => c[1] || c[0]).sort(), ['proxies.list', 'status'].sort())
+  const routesCalls = app.calls.filter((c) => c[1] === 'providerRoutes.list').length
+  assert.equal(routesCalls, 0, 'nodes slice never triggers providerRoutes.list')
 
   app.calls.length = 0
   const full = await (await fetch(base + '/api/state')).json()

@@ -39,6 +39,8 @@ function getHost(options = {}) {
   return { host, initPromise }
 }
 
+const READ_ONLY_ACTIONS = new Set(['status', 'logs', 'profiles.list', 'proxies.list', 'providerRoutes.list'])
+
 function ensureService(options = {}) {
   if (service) return service
   const { host: app, initPromise: init } = getHost(options)
@@ -47,6 +49,25 @@ function ensureService(options = {}) {
     defaultPort: DEFAULT_SERVICE_PORT,
     isReady: () => Boolean(app.loaded),
     getApp: async () => { await init.catch(() => {}); return app },
+    runCommand: async (action, args, liveApp) => {
+      try {
+        if (action === 'proxies.testAll' || action === 'proxies.testAllLive') {
+          const value = await liveApp.runBatchTest(args, (ev) => service.broadcast('test', ev))
+          service.broadcast('changed', { action: 'proxies.list' })
+          return { ok: true, value }
+        }
+        const r = await liveApp.handleRpc({ action, ...args })
+        if (r?.ok) {
+          if (action === 'proxies.test' && r.value?.name) {
+            service.broadcast('test', { type: 'node', node: r.value.name, delays: { [r.value.name]: r.value.delay } })
+          }
+          if (!READ_ONLY_ACTIONS.has(action)) service.broadcast('changed', { action })
+        }
+        return r
+      } catch (error) {
+        return { ok: false, error: { code: 'magpie-flclash/error', message: String(error?.message ?? error) } }
+      }
+    },
   })
   // Bind port FIRST so page opens immediately while mihomo is still starting.
   service.listen(Number(options.port) || DEFAULT_SERVICE_PORT)

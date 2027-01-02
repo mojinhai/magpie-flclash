@@ -26,17 +26,42 @@
     if (sel) sel.value = m;
   }
 
-  function loadState() {
-    return new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      let done = false;
-      const finish = (fn, v) => { if (done) return; done = true; try { s.remove(); } catch (e) {} fn(v); };
-      s.onload = () => finish(resolve, window.__MAGPIE_FLCLASH_STATE__ || {});
-      s.onerror = () => finish(reject, new Error('state.js failed'));
-      s.src = 'state.js?v=' + Date.now();
-      document.head.appendChild(s);
-      setTimeout(() => finish(reject, new Error('state.js timeout')), 5000);
-    });
+  function activeTab() {
+    const b = document.querySelector('.fc-tab.active');
+    return b ? b.dataset.tab : 'overview';
+  }
+  function partsForTab(tab) {
+    if (tab === 'nodes') return 'nodes';
+    if (tab === 'profiles') return 'profiles';
+    if (tab === 'providers') return 'providers';
+    if (tab === 'logs') return 'logs';
+    return 'overview';
+  }
+  async function loadParts(parts) {
+    const res = await fetch('api/state?part=' + encodeURIComponent(parts || 'overview'), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  }
+  function mergeState(patch) {
+    if (!patch) return;
+    for (const k of Object.keys(patch)) {
+      if (k === 'status' && patch.status) S.status = { ...(S.status || {}), ...patch.status };
+      else S[k] = patch[k];
+    }
+  }
+  let inflightLoad = null;
+  let refreshTimer = null;
+  function refreshCurrent() {
+    if (inflightLoad) return inflightLoad;
+    inflightLoad = loadParts(partsForTab(activeTab()))
+      .then((p) => { mergeState(p); render(); return S })
+      .catch(() => S)
+      .finally(() => { inflightLoad = null; });
+    return inflightLoad;
+  }
+  function scheduleRefresh(delayMs = 120) {
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => { refreshTimer = null; if (!document.hidden) refreshCurrent(); }, delayMs);
   }
 
   // 不再用全局 busy 锁死：多个命令可以并发（切换节点不用等测速/其它命令返回）；
@@ -53,20 +78,21 @@
       body: JSON.stringify({ action: cmd, args: args || {} }),
     });
   }
+  async function refreshToken(oldToken) {
+    try {
+      const htmlRes = await fetch('?fc_token_refresh=' + Date.now(), { cache: 'no-store' });
+      const fresh = extractServiceToken(await htmlRes.text());
+      if (fresh && fresh !== oldToken) { window.__FC_TOKEN__ = fresh; return fresh; }
+    } catch (e) {}
+    return oldToken || '';
+  }
   async function sendCmdWithTokenRefresh(cmd, args) {
     const oldToken = window.__FC_TOKEN__ || '';
     let res = await postCmdRaw(cmd, args, oldToken);
     if (res.status === 403) {
-      // 插件刚更新/宿主重启后换了新的 serviceToken，而 Magpie 的 keepAlive 让页面还留着旧 HTML。
-      // 自动拉一次最新页面 HTML 提取新令牌并重试一次，用户无需手动重启 Magpie。
-      try {
-        const htmlRes = await fetch('?fc_token_refresh=' + Date.now(), { cache: 'no-store' });
-        const fresh = extractServiceToken(await htmlRes.text());
-        if (fresh && fresh !== oldToken) {
-          window.__FC_TOKEN__ = fresh;
-          res = await postCmdRaw(cmd, args, fresh);
-        }
-      } catch (e) {}
+      // 插件刚更新/宿主重启后换了新的 serviceToken，自动拉新令牌重试一次。
+      const fresh = await refreshToken(oldToken);
+      if (fresh && fresh !== oldToken) res = await postCmdRaw(cmd, args, fresh);
     }
     return res;
   }
@@ -74,20 +100,8 @@
     pending += 1;
     stickyBanner = '';
     banner('');
-    const isLive = cmd === 'proxies.testAllLive';
-    let poll = null;
-    if (isLive) {
-      // 测速命令可能跑很久：请求进行中同时轮询 state.js 显示进度。
-      poll = setInterval(async () => {
-        try { const s = await loadState(); if (s && s.generatedAt) { S = s; render(); } } catch {}
-      }, 800);
-    }
     try {
-      // 页面由本地服务 (page/ui.html) 提供，直接同源调用 API。
-      // 以前走 magpie.options.set 会让 magpie 重启插件宿主（连带杀掉 mihomo），
-      // 所以每次点节点/模式都要等核心重启 5~10 秒。
-      // Magpie 的插件页在 sandbox 里（不透明源, Origin: null）：fetch 必须带令牌头，
-      // 服务端按 Origin: null 回 CORS 头并处理 OPTIONS 预检。
+      // 直接调本地 HTTP API（沙箱内 Origin: null，带令牌头 + CORS 预检），不经 options.set 重启宿主。
       const res = await sendCmdWithTokenRefresh(cmd, args);
       const out = await res.json().catch(() => null);
       if (out && out.ok === false && out.error && out.error.message) { stickyBanner = '✗ ' + out.error.message; banner(stickyBanner); }
@@ -97,8 +111,7 @@
       banner(stickyBanner);
       return null;
     } finally {
-      if (poll) clearInterval(poll);
-      try { const s = await loadState(); if (s && s.generatedAt) { S = s; render(); } } catch {}
+      scheduleRefresh(120);
       pending -= 1;
       render();
     }
@@ -426,12 +439,77 @@
   function autoGroup(g) { return !!g && ['URLTest', 'Fallback', 'Relay'].includes(g.type); }
   function esc(s) { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; }
 
+  function applyDelays(delays) {
+    if (!delays || !S.proxies || !Array.isArray(S.proxies.groups)) return;
+    for (const g of S.proxies.groups) {
+      for (const n of (g.nodes || [])) {
+        if (Object.prototype.hasOwnProperty.call(delays, n.name)) n.delay = delays[n.name];
+      }
+    }
+  }
+
+  function handleSseEvent(type, data) {
+    if (!data) return;
+    if (type === 'traffic') {
+      if (!S.status) S.status = {};
+      Object.assign(S.status, data);
+      const st = S.status;
+      if ($('trafficValue')) $('trafficValue').textContent = `↑ ${fmtRate(st.up)}  ↓ ${fmtRate(st.down)}`;
+      if ($('totalValue')) $('totalValue').textContent = `累计 ↑ ${fmtBytes(st.upTotal)}  ↓ ${fmtBytes(st.downTotal)}`;
+      return;
+    }
+    if (type === 'test') {
+      applyDelays(data.delays);
+      if (activeTab() === 'nodes' && (data.type === 'group-done' || data.type === 'done' || data.type === 'node')) renderNodes();
+      return;
+    }
+    if (type === 'changed') scheduleRefresh(150);
+  }
+
+  let sseAlive = false;
+  async function startEvents() {
+    for (;;) {
+      try {
+        const res = await fetch('api/events', { headers: { 'X-FC-Token': window.__FC_TOKEN__ || '' } });
+        if (res.status === 403) {
+          await refreshToken(window.__FC_TOKEN__ || '');
+          await new Promise((r) => setTimeout(r, 800));
+          continue;
+        }
+        if (!res.ok || !res.body) throw new Error('SSE HTTP ' + res.status);
+        sseAlive = true;
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let idx;
+          while ((idx = buf.indexOf('\n\n')) >= 0) {
+            const frame = buf.slice(0, idx);
+            buf = buf.slice(idx + 2);
+            let ev = 'message', dataStr = '';
+            for (const line of frame.split('\n')) {
+              if (line.startsWith('event:')) ev = line.slice(6).trim();
+              else if (line.startsWith('data:')) dataStr += (dataStr ? '\n' : '') + line.slice(5).trim();
+            }
+            if (dataStr) { try { handleSseEvent(ev, JSON.parse(dataStr)); } catch (e) {} }
+          }
+        }
+      } catch (e) {}
+      sseAlive = false;
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
+
   document.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => send(b.dataset.cmd)));
   document.querySelectorAll('.fc-tab').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('.fc-tab').forEach((x) => x.classList.toggle('active', x === b));
     document.querySelectorAll('.fc-tabpane').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + b.dataset.tab));
     try { history.replaceState(null, '', '#' + b.dataset.tab); } catch (e) {}
-    if (b.dataset.tab === 'logs') send('status');
+    render();
+    refreshCurrent();
   }));
   // 地址栏 #nodes / #logs / #profiles / #overview 直接打开对应页签
   const initialTab = String(location.hash || '').replace(/^#/, '');
@@ -462,19 +540,22 @@
     const btn = $('testGroup');
     if (btn.disabled || btn.classList.contains('testing')) return;
     const label = $('testGroupLabel');
-    // 立即反馈：点击瞬间就显示旋转图标 + 测速中，不等后端返回，确认点击已生效。
     btn.classList.add('testing');
     btn.disabled = true;
     label.textContent = '测速中…';
-    try { await send('proxies.testAllLive', { group: curGroup || undefined }); }
-    finally {
+    try {
+      const out = await send('proxies.testAll', { group: curGroup || undefined });
+      // 兜底：SSE 已推过延迟；若 SSE 未连上，RPC 返回里也带整组延迟，直接套用。
+      if (out && out.ok && out.value && out.value.delays) applyDelays(out.value.delays);
+      renderNodes();
+    } finally {
       btn.classList.remove('testing');
       btn.disabled = false;
-      label.textContent = '测速全部分组';
+      label.textContent = '测速当前分组';
     }
   });
 
-  try { S = await loadState(); render(); } catch (e) { banner(e.message || String(e)); }
-  try { await send('status'); } catch {}
-  setInterval(async () => { try { const s = await loadState(); if (s && s.generatedAt !== S.generatedAt) { S = s; render(); } } catch {} }, 2500);
+  try { S = await loadParts(partsForTab(initialTab || 'overview')); render(); } catch (e) { banner(e.message || String(e)); }
+  startEvents();
+  setInterval(() => { if (!sseAlive && !document.hidden) refreshCurrent(); }, 4000);
 })();
