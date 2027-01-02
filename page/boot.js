@@ -1,10 +1,5 @@
-// 带路页：把 magpie 页面框架导航到插件自己的本地服务（page/ui.html + API）。
-//
-// 为什么这么做：magpie 页面（沙箱 iframe，CSP connect-src 'none'）唯一能做的
-// 联网动作是把自己导航到别处。之前整个 UI 挤在 magpie 页面里，每条命令都要走
-// magpie.options.set → magpie 重启插件宿主 → 宿主重启时把 mihomo 核心一起带走
-// → 每次点节点/模式都要重新拉起核心（5~10 秒）。改成导航到本地服务后，页面直接
-// 同源 fetch 本地 API，不走 options.set，宿主和核心都不再重启。
+// 带路页：沙箱 iframe（CSP connect-src 'none'）不能 fetch，故导航到本地服务 page/ui.html，
+// 之后页面直接同源 fetch 本地 API，不再走 options.set，宿主和核心都不再重启。
 (async () => {
   const DEFAULT_PORT = 3488;
   let port = DEFAULT_PORT;
@@ -42,11 +37,7 @@
   }
   armTimeout(port);
 
-  // Magpie 刚重启/刚点开页面时，插件宿主可能还没把 3488 监听起来：直接跳会落到
-  // 浏览器的「127.0.0.1 拒绝连接」错误页（页面没法自动重试）。先探测服务是否起来，
-  // 起来再跳；探测用 <script> 标签（CSP 常见 connect-src 'none' 只禁 fetch/XHR，
-  // script-src 通常放行，被 CSP 拦截时 onerror 且触发 securitypolicyviolation，
-  // 立刻放弃探测直接跳，保持原行为）。
+  // 先用 <script> 探测 ping.js 避免直接跳到「拒绝连接」错误页；被 CSP 拦截时直接跳。
   var probeBlocked = false;
   try {
     document.addEventListener("securitypolicyviolation", function (e) {

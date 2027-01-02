@@ -92,7 +92,7 @@ magpie plugin options <spec 或安装路径> '{"mixedPort":18090,"controllerPort
 node --test
 ```
 
-要求 Node 20+（插件在 Magpie 内置 Bun 运行时中运行，仅使用 Node 内置模块，无第三方 npm 依赖；`lib/js-yaml.mjs` 已随包内嵌）。
+要求 Node 20+（插件在 Magpie 内置 Bun 运行时中运行；YAML 解析依赖 npm 包 `js-yaml@4.1.0`，`package.json` 已声明依赖，正常 `magpie plugin add` / `bun install` 会自动安装；若无 `node_modules` 则自动使用已缓存或从 jsDelivr 拉取的 UMD 兜底解析器）。
 
 ## 参考来源与致谢
 
@@ -101,7 +101,7 @@ node --test
 ### 1. 直接改造自 dsh-flclash（GPL-3.0）
 - 上游：`@local/dsh-flclash`（1.1.5-local.1），一个运行在 DeepSeek Harness 内的 FlClash 风格 mihomo 插件。
 - 本插件的控制器 [lib/app.mjs](lib/app.mjs) 改编自上游 `host/app.js`，核心封装 [lib/mihomo.js](lib/mihomo.js) 改编自上游 `host/mihomo.js`。
-- 随包转发的 `bin/mihomo`、`data/*`、[lib/js-yaml.mjs](lib/js-yaml.mjs)、`LICENSE` 与上游 dsh-flclash 中的对应文件一致。
+- 随包转发的 `bin/mihomo`、`data/*`、`LICENSE` 与上游 dsh-flclash 中的对应文件一致；`js-yaml` 改为声明在 `package.json` 中的 npm 依赖。
 
 ### 2. 第三方组件（详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）
 

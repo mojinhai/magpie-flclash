@@ -62,8 +62,7 @@
     refreshTimer = setTimeout(() => { refreshTimer = null; if (!document.hidden) refreshCurrent(); }, delayMs);
   }
 
-  // 不再用全局 busy 锁死：多个命令可以并发（切换节点不用等测速/其它命令返回）；
-  // 只有「正在测速」这种长命令单独由按钮自己的 disabled 管。
+  // 命令允许并发（测速由按钮自身 disabled 管，不用全局 busy 锁死切节点）。
   let stickyBanner = '';
   function extractServiceToken(html) {
     const m = String(html || '').match(/window\.__FC_TOKEN__\s*=\s*"([0-9a-f]+)"/);
@@ -115,8 +114,7 @@
     }
   }
 
-  // 点节点立刻把选中态切过去（乐观更新），不等后端/下一次轮询回来；
-  // 后端失败时 banner 会报错，下一次 state.js 刷新会把选中态纠正回来。
+  // 点节点先乐观更新选中态，后端失败时 banner 报错、下次刷新纠正。
   function optimisticSelect(groupName, nodeName) {
     const groups = (S.proxies && S.proxies.groups) || [];
     const g = groups.find((x) => x.name === groupName);
@@ -132,20 +130,14 @@
     el.textContent = msg;
   }
 
-  function fmtRate(n) {
+  function fmtUnit(n, u) {
     n = Number(n) || 0;
-    if (!n) return '0 B/s';
-    const u = ['B/s', 'KB/s', 'MB/s', 'GB/s'];
+    if (!n) return '0 ' + u[0];
     let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
     return n.toFixed(i ? 1 : 0) + ' ' + u[i];
   }
-  function fmtBytes(n) {
-    n = Number(n) || 0;
-    if (!n) return '0 B';
-    const u = ['B', 'KB', 'MB', 'GB', 'TB'];
-    let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-    return n.toFixed(i ? 1 : 0) + ' ' + u[i];
-  }
+  const fmtRate = (n) => fmtUnit(n, ['B/s', 'KB/s', 'MB/s', 'GB/s']);
+  const fmtBytes = (n) => fmtUnit(n, ['B', 'KB', 'MB', 'GB', 'TB']);
   function delayClass(d) {
     if (!Number.isFinite(d) || d < 0) return '';
     return d < 200 ? 'good' : d < 600 ? 'warn' : 'bad';

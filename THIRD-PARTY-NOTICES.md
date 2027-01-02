@@ -6,7 +6,7 @@ This bundle redistributes the following third-party components.
 
 - Project: `@local/dsh-flclash` (version 1.1.5-local.1), the upstream DSH plugin this project was ported from.
 - License: GPL-3.0.
-- Used for: the controller logic adapted into `lib/app.mjs` (from upstream `host/app.js`) and `lib/mihomo.js` (from upstream `host/mihomo.js`); `bin/mihomo`, `data/*`, `lib/js-yaml.mjs` and `LICENSE` are byte-identical copies from the upstream bundle.
+- Used for: the controller logic adapted into `lib/app.mjs` (from upstream `host/app.js`) and `lib/mihomo.js` (from upstream `host/mihomo.js`); `bin/mihomo`, `data/*` and `LICENSE` are byte-identical copies from the upstream bundle (`js-yaml` is now declared as an npm dependency in `package.json`, with a cached UMD fallback from jsDelivr).
 - Magpie host bridge, proxy takeover, the FlClash-style page, live latency-test progress and the overview "current node" display are new in this project.
 
 ## FlClash
@@ -28,7 +28,7 @@ This bundle redistributes the following third-party components.
 
 - Project: nodeca/js-yaml — https://github.com/nodeca/js-yaml
 - License: MIT.
-- Used for: parsing imported Clash / Mihomo YAML profiles (bundled as `lib/js-yaml.mjs`).
+- Used for: parsing imported Clash / Mihomo YAML profiles (declared in `package.json` dependencies as `js-yaml@4.1.0`, loaded via `lib/yaml.mjs`).
 
 ## GeoIP / GeoSite / ASN / MMDB data
 
