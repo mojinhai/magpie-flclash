@@ -82,6 +82,7 @@ function startWatchdog() {
   if (watchdog) return
   watchdog = setInterval(async () => {
     try {
+      if (host?.loaded && typeof host.rotateCoreLog === 'function') host.rotateCoreLog()
       if (!host || !host.loaded || host.starting || host.userStopped) return
       if (host.settings().autoStart === false || !host.state.activeProfileId) return
       const info = host.readCoreInfo()
