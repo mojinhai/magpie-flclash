@@ -7,9 +7,7 @@
   let nodeSort = 'default';
   let nodeSortDir = 'asc';
   let lastGroupSig = '';
-  let lastNodesSig = '';
   let lastProfilesSig = '';
-  let lastProviderSig = '';
   try {
     const savedSort = localStorage.getItem('fc_node_sort');
     if (savedSort === 'default' || savedSort === 'delay' || savedSort === 'name') nodeSort = savedSort;
@@ -162,29 +160,49 @@
     const rawBanner = S.error || (st.lastError && running === false ? String(st.lastError) : '') || stickyBanner || '';
     banner(typeof rawBanner === 'string' && rawBanner !== 'true' && rawBanner !== 'false' ? rawBanner : '');
 
-    $('coreState').textContent = running ? (st.coreVersion || '运行中') : '已停止';
-    $('coreVersion').textContent = st.coreVersion || (st.platform ? '平台 ' + st.platform : '');
-    $('modeValue').textContent = st.mode || '—';
-    $('profileValue').textContent = st.activeProfileName || '未选择';
-    $('portValue').textContent = running ? `代理端口 ${st.mixedPort || ''} · 控制 ${st.controllerPort || ''}` : '';
-    $('trafficValue').textContent = `↑ ${fmtRate(st.up)}  ↓ ${fmtRate(st.down)}`;
-    $('totalValue').textContent = `累计 ↑ ${fmtBytes(st.upTotal)}  ↓ ${fmtBytes(st.downTotal)}`;
-    $('proxyLine').textContent = 'Magpie 代理：' + (st.magpieProxy || '未设置') + (st.takeOverMagpie && running ? '（由本插件接管）' : '');
-    $('takeOver').checked = !!st.takeOverMagpie;
-    $('autoStart').checked = !!st.autoStart;
-    const toggle = $('coreToggle');
-    if (toggle) {
-      toggle.dataset.cmd = running ? 'core.stop' : 'core.start';
-      toggle.textContent = st.starting || (running && st.ready === false) ? '启动中…' : (running ? '停止' : '启动');
-      toggle.disabled = pending > 0 || st.starting || (running && st.ready === false) || (!running && !st.activeProfileId);
+    const tab = activeTab();
+    if (tab === 'overview') {
+      $('coreState').textContent = running ? (st.coreVersion || '运行中') : '已停止';
+      $('coreVersion').textContent = st.coreVersion || (st.platform ? '平台 ' + st.platform : '');
+      $('modeValue').textContent = st.mode || '—';
+      $('profileValue').textContent = st.activeProfileName || '未选择';
+      $('portValue').textContent = running ? `代理端口 ${st.mixedPort || ''} · 控制 ${st.controllerPort || ''}` : '';
+      $('trafficValue').textContent = `↑ ${fmtRate(st.up)}  ↓ ${fmtRate(st.down)}`;
+      $('totalValue').textContent = `累计 ↑ ${fmtBytes(st.upTotal)}  ↓ ${fmtBytes(st.downTotal)}`;
+      $('proxyLine').textContent = 'Magpie 代理：' + (st.magpieProxy || '未设置') + (st.takeOverMagpie && running ? '（由本插件接管）' : '');
+      $('takeOver').checked = !!st.takeOverMagpie;
+      $('autoStart').checked = !!st.autoStart;
+      const toggle = $('coreToggle');
+      if (toggle) {
+        toggle.dataset.cmd = running ? 'core.stop' : 'core.start';
+        toggle.textContent = st.starting || (running && st.ready === false) ? '启动中…' : (running ? '停止' : '启动');
+        toggle.disabled = pending > 0 || st.starting || (running && st.ready === false) || (!running && !st.activeProfileId);
+      }
+      document.querySelectorAll('#modeSeg button').forEach((b) => b.classList.toggle('active', b.dataset.mode === st.mode));
+      renderRouteNotice();
+      renderCurrentNodes();
+    } else if (tab === 'profiles') renderProfiles();
+    else if (tab === 'nodes') renderNodes();
+    else if (tab === 'providers') renderProviders();
+    else if (tab === 'logs') {
+      const txt = (st.logs || []).join('\n') || '暂无日志';
+      const lg = $('logs');
+      if (lg.textContent !== txt) lg.textContent = txt;
     }
-    document.querySelectorAll('#modeSeg button').forEach((b) => b.classList.toggle('active', b.dataset.mode === st.mode));
+  }
 
-    renderProfiles();
-    renderNodes();
-    renderProviders();
-    renderCurrentNodes();
-    $('logs').textContent = (st.logs || []).join('\n') || '暂无日志';
+  // 概览分流提示：告知用户有 N 个供应商正走独立分流端口（不受主模式 direct 影响）。
+  function renderRouteNotice() {
+    const summary = (S.status && S.status.routeSummary) || [];
+    const box = $('routeNotice');
+    if (!box) return;
+    box.hidden = summary.length === 0;
+    if (!summary.length) return;
+    const txt = `注意：有 ${summary.length} 个供应商正走独立分流节点（不受「直连」等主模式影响）：` +
+      summary.map((r) => `${r.id}→${r.node}`).join('、');
+    const t = $('routeNoticeText');
+    if (t) t.textContent = txt;
+    else box.textContent = txt;
   }
 
   function renderCurrentNodes() {
@@ -233,22 +251,82 @@
     });
   }
 
+  function setText(el, txt) { if (el && el.textContent !== txt) el.textContent = txt; }
+
+  function createNodeCard() {
+    const row = document.createElement('div');
+    row.className = 'fc-node';
+    const head = document.createElement('div'); head.className = 'fc-node-head';
+    const name = document.createElement('span'); name.className = 'fc-node-name'; head.appendChild(name);
+    row.appendChild(head);
+    const meta = document.createElement('div'); meta.className = 'fc-node-meta';
+    const type = document.createElement('span'); type.className = 'fc-node-type';
+    const delay = document.createElement('span'); delay.className = 'fc-delay';
+    meta.appendChild(type); meta.appendChild(delay); row.appendChild(meta);
+    const foot = document.createElement('div'); foot.className = 'fc-node-foot';
+    const check = document.createElement('span'); check.className = 'fc-node-check'; check.setAttribute('role', 'radio');
+    const bolt = document.createElement('span'); bolt.className = 'fc-node-bolt'; bolt.textContent = '⚡'; bolt.title = '单独测速';
+    foot.appendChild(check); foot.appendChild(bolt); row.appendChild(foot);
+    row._els = { name, type, delay, check };
+    bolt.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const info = row._info;
+      if (info && !info.testing) send('proxies.test', { name: info.name });
+    });
+    row.addEventListener('click', () => {
+      const info = row._info;
+      if (!info) return;
+      if (info.isAuto) { banner('这是自动测速分组，由内核自动选最快节点，无法手动指定。请切换到「手动」分组。'); return; }
+      if (info.selected && !info.testing) return;
+      optimisticSelect(info.groupName, info.name);
+      render();
+      send('proxies.select', { group: info.groupName, name: info.name });
+    });
+    return row;
+  }
+
+  function patchNodeCard(row, n, ctx) {
+    const { byName, isAuto, testing, progNode, groupName } = ctx;
+    row._info = { name: n.name, selected: !!n.selected, isAuto, testing, groupName };
+    const els = row._els;
+    row.className = 'fc-node' + (n.selected ? ' selected' : '') + (testing && progNode === n.name ? ' testing' : '');
+    setText(els.name, n.name);
+    const sub = n.group ? byName.get(n.name) : null;
+    const typeTxt = sub && n.type && n.type !== 'Unknown' ? n.type + (sub.now ? '(' + sub.now + ')' : '') : (n.type && n.type !== 'Unknown' ? n.type : '');
+    setText(els.type, typeTxt);
+    const hasD = n.delay != null && n.delay !== '' && Number.isFinite(Number(n.delay)) && Number(n.delay) >= 0;
+    const val = Number(n.delay);
+    if (testing && progNode === n.name) { els.delay.className = 'fc-delay testing'; setText(els.delay, '测速中…'); }
+    else if (testing && !hasD) { els.delay.className = 'fc-delay'; setText(els.delay, '待测…'); }
+    else {
+      els.delay.className = 'fc-delay ' + (hasD ? delayClass(val) : '');
+      setText(els.delay, hasD ? val + ' ms' : '未测');
+    }
+    els.check.className = 'fc-node-check' + (n.selected ? ' checked' : '') + (isAuto ? ' disabled' : '');
+    els.check.setAttribute('aria-checked', n.selected ? 'true' : 'false');
+  }
+
   function renderNodes() {
     const px = S.proxies || {};
     const groups = px.groups || [];
-    const sel = $('groupSelect');
     const box = $('nodeList');
     const hint = $('groupHint');
-    const prog = (S.last && S.last.testProgress) || null;
-    // 全部节点测完即退出测试态：即使最终 testDone 快照被滞后的进度快照覆盖，
-    // 节点行也能恢复可点击，不会锁死。
-    const doneAll = prog && Number.isFinite(prog.total) && Number(prog.done) >= prog.total;
-    const testing = !!prog && !doneAll;
-
+    if (!groups.length) {
+      const msg = px.running ? '正在读取节点…' : '核心未启动，先添加配置并启动。';
+      if (box.textContent !== msg || box.children.length) box.textContent = msg;
+      if (hint) hint.textContent = '';
+      return;
+    }
+    const byName = window.FCKeyed.groupMap(groups);
+    if (!curGroup || !byName.has(curGroup)) {
+      const manual = groups.find((g) => !autoGroup(g) && g.name !== 'GLOBAL');
+      curGroup = (manual || groups[0]).name;
+    }
+    const sel = $('groupSelect');
     const groupSig = groups.map((g) => g.name + ':' + (g.nodes || []).length + ':' + (autoGroup(g) ? 'a' : 'm')).join('|');
     if (groupSig !== lastGroupSig) {
       lastGroupSig = groupSig;
-      sel.innerHTML = '';
+      sel.textContent = '';
       groups.forEach((g) => {
         const o = document.createElement('option');
         o.value = g.name;
@@ -256,34 +334,17 @@
         sel.appendChild(o);
       });
     }
-    if (!groups.length) {
-      const emptySig = 'empty|' + (px.running ? 1 : 0);
-      if (lastNodesSig !== emptySig) {
-        lastNodesSig = emptySig;
-        box.innerHTML = '';
-        box.textContent = px.running ? '正在读取节点…' : '核心未启动，先添加配置并启动。';
-        if (hint) hint.textContent = '';
-      }
-      return;
-    }
-    if (!curGroup || !groups.some((g) => g.name === curGroup)) {
-      // 默认停在手动选择分组（Selector），而不是排在第一个的自动组（Fallback/URLTest）：
-      // 在自动组里点节点只会提示「无法手动指定」，看起来像选了没反应。
-      const manual = groups.find((g) => !autoGroup(g) && g.name !== 'GLOBAL');
-      curGroup = (manual || groups[0]).name;
-    }
     sel.value = curGroup;
-    const group = groups.find((g) => g.name === curGroup);
+    const group = byName.get(curGroup);
     const isAuto = autoGroup(group);
     if (hint) {
       hint.className = 'fc-group-hint ' + (isAuto ? 'auto' : 'manual');
-      hint.textContent = isAuto
+      setText(hint, isAuto
         ? `「${group.name}」是自动测速分组，会自动选用最快的节点，不能手动指定。想手动控制请切换到标注「手动」的分组。`
-        : `「${group.name}」是手动选择分组，点击节点即可切换。`;
+        : `「${group.name}」是手动选择分组，点击节点即可切换。`);
     }
-    // 排序：默认保持组内原顺序；延迟按数值升/降序（未测的永远排最后）；名称按中文 locale 排序。
     const ordered = (group.nodes || []).slice();
-    const delayOf = (n) => { const v = Number(n.delay); return Number.isFinite(v) && v >= 0 ? v : Infinity; };
+    const delayOf = (n) => (n.delay != null && n.delay !== '' && Number.isFinite(Number(n.delay)) && Number(n.delay) >= 0 ? Number(n.delay) : Infinity);
     const nameCmp = (a, b) => String(a.name).localeCompare(String(b.name), 'zh-CN', { numeric: true, sensitivity: 'base' });
     if (nodeSort === 'delay') {
       ordered.sort((a, b) => {
@@ -303,130 +364,65 @@
       const base = k === 'delay' ? '延迟' : k === 'name' ? '名称' : '默认';
       b.textContent = base + (on && k !== 'default' ? (nodeSortDir === 'asc' ? ' ↑' : ' ↓') : '');
     });
-    if (testing) {
-      const label = $('testGroupLabel');
-      if (label) label.textContent = `测速中 ${prog.done}/${prog.total}`;
-    }
-    // DOM 签名：内容真的变了才重建节点列表。2.5s 轮询如果每次都 innerHTML=''，
-    // 鼠标按下的瞬间刚好被重建，click 就丢了 —— 表现为「点了节点没反应」。
-    const sig = curGroup + '|' + nodeSort + '|' + nodeSortDir + '|' + (testing ? 'T' + prog.done + '/' + prog.total + '/' + (prog.node || '') : '') + '|' +
-      ordered.map((n) => {
-        const sg = groups.find((g) => g.name === n.name);
-        return [n.name, n.selected ? 1 : 0, n.delay == null ? '' : n.delay, n.type || '', n.group ? 1 : 0, sg && sg.now ? sg.now : ''].join('~');
-      }).join('|');
-    if (sig === lastNodesSig) return;
-    lastNodesSig = sig;
-    box.innerHTML = '';
-    ordered.forEach((n) => {
-      const row = document.createElement('div');
-      row.className = 'fc-node' + (n.selected ? ' selected' : '');
-      // 节点前的选择框：未选中空心、选中实心带勾（一个分组只能选一个节点）。
-      const head = document.createElement('div');
-      head.className = 'fc-node-head';
-      const name = document.createElement('span'); name.className = 'fc-node-name'; name.textContent = n.name;
-      head.appendChild(name);
-      row.appendChild(head);
-      const meta = document.createElement('div');
-      meta.className = 'fc-node-meta';
-      const type = document.createElement('span');
-      type.className = 'fc-node-type';
-      // 子组（URLTest/Selector）显示其当前选中的节点，跟 FlClash 卡片一致。
-      const child = (group.nodes || []).find((x) => x.name === n.name);
-      if (child && child.group && child.type && child.type !== 'Unknown') {
-        const subGroup = groups.find((g) => g.name === n.name);
-        type.textContent = child.type + (subGroup?.now ? '(' + subGroup.now + ')' : '');
-      } else {
-        type.textContent = n.type && n.type !== 'Unknown' ? n.type : '';
-      }
-      meta.appendChild(type);
-      const d = document.createElement('span');
-      const val = Number(n.delay);
-      if (testing && prog.node === n.name) {
-        row.classList.add('testing');
-        d.className = 'fc-delay testing';
-        d.textContent = '测速中…';
-      } else if (testing && !(Number.isFinite(val) && val >= 0)) {
-        d.className = 'fc-delay';
-        d.textContent = '待测…';
-      } else {
-        d.className = 'fc-delay ' + (Number.isFinite(val) && val >= 0 ? delayClass(val) : '');
-        d.textContent = Number.isFinite(val) && val >= 0 ? val + ' ms' : '未测';
-      }
-      meta.appendChild(d);
-      row.appendChild(meta);
-      const foot = document.createElement('div');
-      foot.className = 'fc-node-foot';
-      const check = document.createElement('span');
-      check.className = 'fc-node-check' + (n.selected ? ' checked' : '');
-      if (isAuto) check.classList.add('disabled');
-      check.setAttribute('role', 'radio');
-      check.setAttribute('aria-checked', n.selected ? 'true' : 'false');
-      foot.appendChild(check);
-      const bolt = document.createElement('span');
-      bolt.className = 'fc-node-bolt';
-      bolt.textContent = '⚡';
-      bolt.title = '单独测速';
-      bolt.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (testing) return;
-        send('proxies.test', { name: n.name });
-      });
-      foot.appendChild(bolt);
-      row.appendChild(foot);
-      row.addEventListener('click', () => {
-        // 测速进行中也允许切节点（切换和测速互不影响）；点已选中的节点不重复发。
-        if (isAuto) { banner('这是自动测速分组，由内核自动选最快节点，无法手动指定。请切换到「手动」分组。'); return; }
-        if (n.selected && !testing) return;
-        optimisticSelect(curGroup, n.name);
-        render();
-        send('proxies.select', { group: curGroup, name: n.name });
-      });
-      box.appendChild(row);
+    window.FCKeyed.reconcile(box, ordered, {
+      key: (n) => n.name,
+      create: () => createNodeCard(),
+      patch: (row, n) => patchNodeCard(row, n, { byName, isAuto, testing: false, progNode: '', groupName: curGroup }),
     });
   }
 
-  // 分流页签：每个 Magpie 供应商选一个出口节点（后端会开独立监听端口并写 providers.json）
   function nodeCandidates() {
     const groups = (S.proxies && S.proxies.groups) || [];
     const manual = groups.find((g) => !autoGroup(g) && g.name !== 'GLOBAL' && (g.nodes || []).some((n) => !n.group));
     const g = manual || groups.find((x) => x.name !== 'GLOBAL' && (x.nodes || []).some((n) => !n.group)) || groups[0];
     if (!g) return [];
-    // 分组里夹着订阅方塞的「剩余流量/套餐到期」信息条目，不是真节点，排掉。
     return (g.nodes || []).filter((n) => !n.group && !/剩余流量|套餐到期|流量：|到期：/.test(n.name)).map((n) => n.name);
   }
 
+  function createProviderRow() {
+    const row = document.createElement('div');
+    row.className = 'fc-item fc-prov-row';
+    const main = document.createElement('div'); main.className = 'fc-item-main';
+    const title = document.createElement('div'); title.className = 'fc-item-name';
+    const meta = document.createElement('div'); meta.className = 'fc-item-meta';
+    main.appendChild(title); main.appendChild(meta);
+    const sel = document.createElement('select'); sel.className = 'fc-prov-select'; sel.title = '该供应商的出口节点';
+    row.appendChild(main); row.appendChild(sel);
+    row._els = { title, meta, sel };
+    sel.addEventListener('change', async () => {
+      if (row._pid) await send('providerRoutes.set', { provider: row._pid, node: sel.value });
+    });
+    return row;
+  }
+
   function renderProviders() {
-    const pr = S.providerRoutes || {};
-    const list = pr.providers || [];
     const box = $('providerList');
     if (!box) return;
+    const list = (S.providerRoutes && S.providerRoutes.providers) || [];
+    if (!list.length) { if (box.textContent !== '没有读到 Magpie 的供应商（providers.json）。') box.textContent = '没有读到 Magpie 的供应商（providers.json）。'; return; }
     const cands = nodeCandidates();
-    const sig = JSON.stringify([list.map((p) => [p.id, p.name, p.off, p.proxy]), Object.entries(pr.routes || {}), cands]);
-    if (sig === lastProviderSig) return;
-    lastProviderSig = sig;
-    box.innerHTML = '';
-    if (!list.length) { box.textContent = '没有读到 Magpie 的供应商（providers.json）。'; return; }
-    list.forEach((p) => {
-      const row = document.createElement('div');
-      row.className = 'fc-item fc-prov-row';
-      const main = document.createElement('div');
-      main.className = 'fc-item-main';
-      const title = document.createElement('div'); title.className = 'fc-item-name';
-      title.textContent = p.name + (p.off ? '（已停用）' : '') + (p.id !== p.name ? ' · ' + p.id : '');
-      const meta = document.createElement('div'); meta.className = 'fc-item-meta';
-      const r = p.route;
-      meta.textContent = r ? `节点：${r.node} · 独立端口 127.0.0.1:${r.port}` : ('跟随全局' + (p.proxy ? '（当前 proxy：' + p.proxy + '）' : ''));
-      main.appendChild(title); main.appendChild(meta);
-      const sel = document.createElement('select');
-      sel.className = 'fc-prov-select';
-      sel.title = '该供应商的出口节点';
-      const opt0 = document.createElement('option'); opt0.value = ''; opt0.textContent = '跟随全局'; sel.appendChild(opt0);
-      cands.forEach((n) => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
-      if (r && r.node && !cands.includes(r.node)) { const o = document.createElement('option'); o.value = r.node; o.textContent = r.node + '（当前）'; sel.appendChild(o); }
-      sel.value = r ? r.node : '';
-      sel.addEventListener('change', async () => { await send('providerRoutes.set', { provider: p.id, node: sel.value }); });
-      row.appendChild(main); row.appendChild(sel);
-      box.appendChild(row);
+    const candSig = cands.join('\u0001');
+    window.FCKeyed.reconcile(box, list, {
+      key: (p) => p.id,
+      create: () => createProviderRow(),
+      patch: (row, p) => {
+        row._pid = p.id;
+        const { title, meta, sel } = row._els;
+        const r = p.route;
+        setText(title, p.name + (p.off ? '（已停用）' : '') + (p.id !== p.name ? ' · ' + p.id : ''));
+        setText(meta, r ? `节点：${r.node} · 独立端口 127.0.0.1:${r.port}` : ('跟随全局' + (p.proxy ? '（当前 proxy：' + p.proxy + '）' : '')));
+        const wantVal = r ? r.node : '';
+        if (sel._candSig !== candSig) {
+          sel._candSig = candSig;
+          sel.textContent = '';
+          const opt0 = document.createElement('option'); opt0.value = ''; opt0.textContent = '跟随全局'; sel.appendChild(opt0);
+          cands.forEach((n) => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+        }
+        if (r && r.node && !cands.includes(r.node) && !Array.from(sel.children).some((o) => o.value === r.node)) {
+          const o = document.createElement('option'); o.value = r.node; o.textContent = r.node + '（当前）'; sel.appendChild(o);
+        }
+        if (sel.value !== wantVal) sel.value = wantVal;
+      },
     });
   }
 
@@ -453,9 +449,11 @@
     if (type === 'traffic') {
       if (!S.status) S.status = {};
       Object.assign(S.status, data);
-      const st = S.status;
-      if ($('trafficValue')) $('trafficValue').textContent = `↑ ${fmtRate(st.up)}  ↓ ${fmtRate(st.down)}`;
-      if ($('totalValue')) $('totalValue').textContent = `累计 ↑ ${fmtBytes(st.upTotal)}  ↓ ${fmtBytes(st.downTotal)}`;
+      if (activeTab() === 'overview' && !document.hidden) {
+        const st = S.status;
+        if ($('trafficValue')) $('trafficValue').textContent = `↑ ${fmtRate(st.up)}  ↓ ${fmtRate(st.down)}`;
+        if ($('totalValue')) $('totalValue').textContent = `累计 ↑ ${fmtBytes(st.upTotal)}  ↓ ${fmtBytes(st.downTotal)}`;
+      }
       return;
     }
     if (type === 'test') {
@@ -518,6 +516,9 @@
     if (tabBtn) tabBtn.click();
   }
   document.querySelectorAll('#modeSeg button').forEach((b) => b.addEventListener('click', () => send('settings.update', { mode: b.dataset.mode })));
+  const clearBtn = $('clearRoutesBtn');
+  if (clearBtn) clearBtn.addEventListener('click', () => send('providerRoutes.clear', {}));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshCurrent(); });
   $('takeOver').addEventListener('change', (e) => send('settings.update', { takeOverMagpie: e.target.checked }));
   $('autoStart').addEventListener('change', (e) => send('settings.update', { autoStart: e.target.checked }));
   $('pfAdd').addEventListener('click', () => {

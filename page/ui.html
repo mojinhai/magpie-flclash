@@ -6,8 +6,9 @@
   <title>代理中心</title>
   <script>try { var fcTheme = localStorage.getItem('fc_theme'); if (fcTheme === 'light' || fcTheme === 'dark') document.documentElement.setAttribute('data-theme', fcTheme); } catch (e) {}</script>
   <script>window.__FC_TOKEN__ = "%%FC_TOKEN%%";</script>
-  <link rel="stylesheet" href="style.css?v=11">
-  <script src="app.js?v=12" defer></script>
+  <link rel="stylesheet" href="style.css">
+  <script src="keyed.js" defer></script>
+  <script src="app.js" defer></script>
 </head>
 <body>
 <main id="app">
@@ -69,6 +70,11 @@
       <span class="fc-current-icon">◉</span>
       <span class="fc-current-text">代理：<strong id="currentNodeName">—</strong></span>
       <span class="fc-current-src" id="currentNodeSrc"></span>
+    </div>
+
+    <div id="routeNotice" class="fc-route-notice" hidden>
+      <span id="routeNoticeText"></span>
+      <button type="button" class="fc-btn" id="clearRoutesBtn">全部恢复跟随全局</button>
     </div>
 
     <div class="fc-row fc-row-actions">

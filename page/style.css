@@ -146,6 +146,9 @@ body { margin: 0; padding: 18px; color: var(--fg); font: 14px/1.5 system-ui, -ap
 .fc-help-body b { color: var(--fg); }
 .fc-help-body code { padding: 1px 5px; border-radius: 4px; background: var(--card); border: 1px solid var(--line); font-size: 11px; }
 .fc-foot { margin-top: 18px; font-size: 11px; color: var(--muted); text-align: center; }
+.fc-route-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 10px 0; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(240, 180, 40, 0.45); background: rgba(240, 180, 40, 0.12); font-size: 13px; line-height: 1.5; }
+.fc-route-notice[hidden] { display: none; }
+.fc-route-notice .fc-btn { flex: none; }
 .fc-prov-select { max-width: 300px; min-width: 170px; flex: 0 1 280px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--fg); font: inherit; font-size: 12px; }
 .fc-prov-select option { color: var(--fg); background: var(--bg); }
 .fc-prov-row { flex-direction: column; align-items: stretch; gap: 8px; }
