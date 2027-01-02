@@ -90,3 +90,31 @@ test('providerRoutes.clear backend removes only plugin routes, keeps others and 
   assert.equal(reloads, 1, 'core reloads once after clearing')
   assert.ok(out.providers.every((p) => !p.route))
 })
+
+test('tailCoreLog formats timestamps to YYYY-MM-DD HH:MM:SS, strips slog wrapper, filters DNS/startup noise', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-log-fmt-'))
+  t.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }) } catch {} })
+  const file = path.join(dir, 'core.log')
+  const lines = [
+    'time="2027-01-02T14:20:07.753274900+08:00" level=info msg="Sniffer is closed"',
+    'time="2027-01-02T14:20:07.754274900+08:00" level=info msg="Mixed(http+socks) proxy listening at: 127.0.0.1:18090"',
+    'time="2027-01-02T14:20:07.755274900+08:00" level=info msg="Start initial compatible provider 良心云"',
+    'time="2027-01-02T14:20:31.913263600+08:00" level=info msg="[UDP] mihomo --> 223.5.5.5:53 using DIRECT"',
+    'time="2027-01-02T14:20:12.958548300+08:00" level=error msg="sg新加坡05 failed: context deadline exceeded"',
+    'time="2027-01-02T14:20:12.959059400+08:00" level=warning msg="It is recommended to use HTTPS"',
+    '2027-01-02T06:20:31.678Z [magpie-flclash] 供应商分流：raccoon → 节点A',
+  ]
+  fs.writeFileSync(file, lines.join('\n') + '\n')
+  const host = Object.create(MagpieFlClashHost.prototype)
+  host.core = { logPath: file }; host.dataDir = dir; host.logLines = []
+  const out = host.tailCoreLog(20)
+  assert.equal(out.length, 4, '3 noisy lines filtered out')
+  const expectedStamp = (iso) => { const d = new Date(iso); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}` }
+  assert.equal(out[0], `${expectedStamp('2027-01-02T14:20:07.754274900+08:00')}  Mixed(http+socks) proxy listening at: 127.0.0.1:18090`)
+  assert.equal(out[1], `${expectedStamp('2027-01-02T14:20:12.958548300+08:00')}  [错误] sg新加坡05 failed: context deadline exceeded`)
+  assert.ok(out[2].includes('It is recommended to use HTTPS') && out[2].startsWith(expectedStamp('2027-01-02T14:20:12.959059400+08:00')))
+  assert.equal(out[3], `${expectedStamp('2027-01-02T06:20:31.678Z')}  供应商分流：raccoon → 节点A`)
+  for (const l of out) {
+    assert.ok(!l.includes('level=') && !l.includes('msg=') && !l.includes('T20') && !l.includes('.9') && !l.includes('[magpie-flclash]'), 'clean log format: ' + l)
+  }
+})

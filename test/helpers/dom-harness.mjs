@@ -45,6 +45,7 @@ class El {
   }
   get className() { return this._className }
   set className(v) { this._className = String(v || '') }
+  get childNodes() { return this._text ? [{ nodeType: 3, _isText: true }, ...this.children] : [...this.children] }
   get id() { return this.attrs.id || '' }
   set id(v) { this.attrs.id = v }
   get textContent() {
@@ -58,7 +59,7 @@ class El {
   }
   set innerHTML(v) { this.innerHTMLWrites++; this._html = String(v); this._text = ''; this.children.forEach((c) => { c.parentNode = null }); this.children = [] }
   appendChild(c) { if (c.parentNode) c.parentNode.removeChild(c); this.children.push(c); c.parentNode = this; return c }
-  removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); c.parentNode = null; return c }
+  removeChild(c) { if (c && c._isText) { this._text = ''; return c } const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); c.parentNode = null; return c }
   insertBefore(n, ref) {
     if (n.parentNode) n.parentNode.removeChild(n)
     const i = ref ? this.children.indexOf(ref) : -1

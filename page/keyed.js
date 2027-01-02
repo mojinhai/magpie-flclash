@@ -6,8 +6,8 @@
 
   function reconcile(container, items, opts) {
     const existing = new Map();
-    for (const el of Array.from(container.children)) {
-      if (el.dataset && el.dataset.key != null) existing.set(el.dataset.key, el);
+    for (const el of Array.from(container.childNodes)) {
+      if (el.nodeType === 1 && el.dataset && el.dataset.key != null) existing.set(el.dataset.key, el);
       else container.removeChild(el);
     }
     const used = new Set();

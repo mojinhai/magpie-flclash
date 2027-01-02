@@ -6,12 +6,14 @@
   let curGroup = '';
   let nodeSort = 'default';
   let nodeSortDir = 'asc';
+  let nodeView = 'card';
   let lastGroupSig = '';
   let lastProfilesSig = '';
   try {
     const savedSort = localStorage.getItem('fc_node_sort');
     if (savedSort === 'default' || savedSort === 'delay' || savedSort === 'name') nodeSort = savedSort;
     nodeSortDir = localStorage.getItem('fc_node_sort_dir') === 'desc' ? 'desc' : 'asc';
+    if (localStorage.getItem('fc_node_view') === 'list') nodeView = 'list';
   } catch (e) {}
 
   const THEME_MODES = ['auto', 'light', 'dark'];
@@ -86,11 +88,7 @@
   async function sendCmdWithTokenRefresh(cmd, args) {
     const oldToken = window.__FC_TOKEN__ || '';
     let res = await postCmdRaw(cmd, args, oldToken);
-    if (res.status === 403) {
-      // 插件刚更新/宿主重启后换了新的 serviceToken，自动拉新令牌重试一次。
-      const fresh = await refreshToken(oldToken);
-      if (fresh && fresh !== oldToken) res = await postCmdRaw(cmd, args, fresh);
-    }
+    if (res.status === 403) { const fresh = await refreshToken(oldToken); if (fresh && fresh !== oldToken) res = await postCmdRaw(cmd, args, fresh); }
     return res;
   }
   async function send(cmd, args) {
@@ -98,20 +96,12 @@
     stickyBanner = '';
     banner('');
     try {
-      // 直接调本地 HTTP API（沙箱内 Origin: null，带令牌头 + CORS 预检），不经 options.set 重启宿主。
       const res = await sendCmdWithTokenRefresh(cmd, args);
       const out = await res.json().catch(() => null);
       if (out && out.ok === false && out.error && out.error.message) { stickyBanner = '✗ ' + out.error.message; banner(stickyBanner); }
       return out;
-    } catch (e) {
-      stickyBanner = '✗ 命令发送失败：' + (e.message || String(e));
-      banner(stickyBanner);
-      return null;
-    } finally {
-      scheduleRefresh(120);
-      pending -= 1;
-      render();
-    }
+    } catch (e) { stickyBanner = '✗ 命令发送失败：' + (e.message || String(e)); banner(stickyBanner); return null; }
+    finally { scheduleRefresh(120); pending -= 1; render(); }
   }
 
   // 点节点先乐观更新选中态，后端失败时 banner 报错、下次刷新纠正。
@@ -303,6 +293,8 @@
     const groups = px.groups || [];
     const box = $('nodeList');
     const hint = $('groupHint');
+    box.classList.toggle('nodes-list', nodeView === 'list');
+    document.querySelectorAll('#viewSeg button').forEach((b) => b.classList.toggle('active', b.dataset.view === nodeView));
     if (!groups.length) {
       const msg = px.running ? '正在读取节点…' : '核心未启动，先添加配置并启动。';
       if (box.textContent !== msg || box.children.length) box.textContent = msg;
@@ -461,15 +453,10 @@
     for (;;) {
       try {
         const res = await fetch('api/events', { headers: { 'X-FC-Token': window.__FC_TOKEN__ || '' } });
-        if (res.status === 403) {
-          await refreshToken(window.__FC_TOKEN__ || '');
-          await new Promise((r) => setTimeout(r, 800));
-          continue;
-        }
+        if (res.status === 403) { await refreshToken(window.__FC_TOKEN__ || ''); await new Promise((r) => setTimeout(r, 800)); continue; }
         if (!res.ok || !res.body) throw new Error('SSE HTTP ' + res.status);
         sseAlive = true;
-        const reader = res.body.getReader();
-        const dec = new TextDecoder();
+        const reader = res.body.getReader(), dec = new TextDecoder();
         let buf = '';
         for (;;) {
           const { value, done } = await reader.read();
@@ -477,19 +464,14 @@
           buf += dec.decode(value, { stream: true });
           let idx;
           while ((idx = buf.indexOf('\n\n')) >= 0) {
-            const frame = buf.slice(0, idx);
-            buf = buf.slice(idx + 2);
+            const frame = buf.slice(0, idx); buf = buf.slice(idx + 2);
             let ev = 'message', dataStr = '';
-            for (const line of frame.split('\n')) {
-              if (line.startsWith('event:')) ev = line.slice(6).trim();
-              else if (line.startsWith('data:')) dataStr += (dataStr ? '\n' : '') + line.slice(5).trim();
-            }
+            for (const line of frame.split('\n')) { if (line.startsWith('event:')) ev = line.slice(6).trim(); else if (line.startsWith('data:')) dataStr += (dataStr ? '\n' : '') + line.slice(5).trim(); }
             if (dataStr) { try { handleSseEvent(ev, JSON.parse(dataStr)); } catch (e) {} }
           }
         }
       } catch (e) {}
-      sseAlive = false;
-      await new Promise((r) => setTimeout(r, 3000));
+      sseAlive = false; await new Promise((r) => setTimeout(r, 3000));
     }
   }
 
@@ -503,10 +485,7 @@
   }));
   // 地址栏 #nodes / #logs / #profiles / #overview 直接打开对应页签
   const initialTab = String(location.hash || '').replace(/^#/, '');
-  if (['overview', 'profiles', 'nodes', 'providers', 'logs'].includes(initialTab)) {
-    const tabBtn = document.querySelector('.fc-tab[data-tab="' + initialTab + '"]');
-    if (tabBtn) tabBtn.click();
-  }
+  if (['overview', 'profiles', 'nodes', 'providers', 'logs'].includes(initialTab)) { const b = document.querySelector('.fc-tab[data-tab="' + initialTab + '"]'); if (b) b.click(); }
   document.querySelectorAll('#modeSeg button').forEach((b) => b.addEventListener('click', () => send('settings.update', { mode: b.dataset.mode })));
   const clearBtn = $('clearRoutesBtn');
   if (clearBtn) clearBtn.addEventListener('click', () => send('providerRoutes.clear', {}));
@@ -525,6 +504,11 @@
     else if (nodeSort === k) { nodeSortDir = nodeSortDir === 'asc' ? 'desc' : 'asc'; }
     else { nodeSort = k; nodeSortDir = 'asc'; }
     try { localStorage.setItem('fc_node_sort', nodeSort); localStorage.setItem('fc_node_sort_dir', nodeSortDir); } catch (e) {}
+    renderNodes();
+  }));
+  document.querySelectorAll('#viewSeg button').forEach((b) => b.addEventListener('click', () => {
+    nodeView = b.dataset.view === 'list' ? 'list' : 'card';
+    try { localStorage.setItem('fc_node_view', nodeView); } catch (e) {}
     renderNodes();
   }));
   $('themeSelect').addEventListener('change', (e) => applyTheme(e.target.value));

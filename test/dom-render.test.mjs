@@ -82,3 +82,37 @@ test('route notice clear button sends providerRoutes.clear action over HTTP API'
   await new Promise((r) => setTimeout(r, 30))
   assert.ok(h.cmdLog.some((c) => c.action === 'providerRoutes.clear'), 'clearRoutesBtn dispatched providerRoutes.clear')
 })
+
+test('node view switch toggles between card and list view, persists choice and reuses DOM nodes', async () => {
+  const h = await runPage({ state: makeState() })
+  await h.clickTab('nodes')
+  await new Promise((r) => setTimeout(r, 30))
+  const box = h.$('nodeList')
+  assert.equal(box.classList.contains('nodes-list'), false, 'card view by default')
+  assert.ok(h.doc.querySelector('#viewSeg button[data-view="card"]').classList.contains('active'))
+  const firstCards = [...box.children]
+
+  await h.doc.querySelector('#viewSeg button[data-view="list"]').click()
+  assert.equal(box.classList.contains('nodes-list'), true, 'list class applied')
+  assert.equal(h.localStorage.getItem('fc_node_view'), 'list', 'view choice persisted')
+  assert.ok(h.doc.querySelector('#viewSeg button[data-view="list"]').classList.contains('active'))
+  assert.equal(box.children.length, firstCards.length)
+  for (const el of firstCards) assert.ok(box.children.includes(el), 'keyed DOM reused across view switch')
+
+  await h.doc.querySelector('#viewSeg button[data-view="card"]').click()
+  assert.equal(box.classList.contains('nodes-list'), false, 'back to card view')
+  assert.equal(h.localStorage.getItem('fc_node_view'), 'card')
+})
+
+test('renderNodes clears leftover empty-state text content when node cards are rendered', async () => {
+  const h = await runPage({ state: makeState() })
+  await h.clickTab('nodes')
+  await new Promise((r) => setTimeout(r, 30))
+  const box = h.$('nodeList')
+  box.textContent = '核心未启动，先添加配置并启动。'
+  // trigger re-render on nodes tab via sort click
+  await h.doc.querySelector('#sortSeg button[data-sort="delay"]').click()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.ok(box.children.length >= 3, 'cards rendered')
+  assert.ok(!box.textContent.includes('核心未启动'), 'empty-state text node removed, not left beside cards')
+})

@@ -101,6 +101,15 @@ body { margin: 0; padding: 18px; color: var(--fg); font: 14px/1.5 system-ui, -ap
 .fc-sort button.active { background: var(--accent); color: var(--on-accent); }
 .fc-list { display: grid; gap: 8px; }
 #nodeList { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+#nodeList.nodes-list { display: flex; flex-direction: column; gap: 4px; }
+#nodeList.nodes-list .fc-node { flex-direction: row; align-items: center; gap: 12px; min-height: 0; padding: 7px 12px; border-radius: 8px; }
+#nodeList.nodes-list .fc-node-head { flex: 1; min-width: 0; min-height: 0; align-items: center; }
+#nodeList.nodes-list .fc-node-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; word-break: normal; }
+#nodeList.nodes-list .fc-node-meta { flex: none; gap: 12px; align-items: center; min-width: 100px; justify-content: flex-end; }
+#nodeList.nodes-list .fc-node-type { min-width: 38px; }
+#nodeList.nodes-list .fc-node-foot { flex: none; gap: 10px; flex-direction: row; }
+#nodeList.nodes-list .fc-node-check { width: 16px; height: 16px; }
+#nodeList.nodes-list .fc-node-check.checked::after { font-size: 11px; }
 .fc-item { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .fc-item.active { border-color: var(--accent); }
 .fc-item-main { flex: 1; min-width: 0; }
@@ -116,6 +125,7 @@ body { margin: 0; padding: 18px; color: var(--fg); font: 14px/1.5 system-ui, -ap
 .fc-node-name { flex: 1; font-size: 14px; font-weight: 500; line-height: 1.35; word-break: break-word; }
 .fc-node-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; }
 .fc-node-type { color: var(--muted); font-size: 11px; }
+.fc-delay { white-space: nowrap; flex: none; }
 .fc-node-foot { display: flex; justify-content: space-between; align-items: center; }
 .fc-node-check { flex: 0 0 auto; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid var(--line); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
 .fc-node-check.disabled { opacity: .45; }
