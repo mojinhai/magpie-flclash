@@ -1,37 +1,36 @@
-// Regression checks: Magpie hosts plugin pages in a sandboxed iframe (opaque origin
-// → Origin: null). The local service must answer CORS preflight for Origin: null,
-// gate commands on the per-host token baked into ui.html, and the page must send it.
+// Behavioral tests for Magpie sandbox iframe CORS (Origin: null) and token gate.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import path from 'node:path'
+import { startTestService, makeFakeApp, rpc } from './helpers/http-service.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const index = readFileSync(path.join(ROOT, 'index.mjs'), 'utf8')
-const page = readFileSync(path.join(ROOT, 'page/app.js'), 'utf8')
-const html = readFileSync(path.join(ROOT, 'page/ui.html'), 'utf8')
+test('service answers Origin:null preflight and mirrors ACAO null on responses only for Origin:null', async (t) => {
+  const app = makeFakeApp()
+  const { base, token } = await startTestService(app, t)
 
-test('service answers CORS preflight and echoes ACAO null only for Origin: null', () => {
-  assert.ok(index.includes("req.headers.origin === 'null'"))
-  assert.ok(index.includes("'Access-Control-Allow-Origin': 'null'"))
-  assert.ok(index.includes("req.method === 'OPTIONS' && tail === 'cmd'"))
-  assert.ok(index.includes("'Access-Control-Allow-Headers': 'Content-Type, X-FC-Token'"))
-  assert.ok(index.includes("'Access-Control-Allow-Methods': 'POST, OPTIONS'"))
+  const preflight = await fetch(base + '/api/cmd', {
+    method: 'OPTIONS',
+    headers: { Origin: 'null', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type,x-fc-token' },
+  })
+  assert.equal(preflight.status, 204)
+  assert.equal(preflight.headers.get('access-control-allow-origin'), 'null')
+  assert.ok((preflight.headers.get('access-control-allow-headers') || '').toLowerCase().includes('x-fc-token'))
+
+  const ok = await rpc(base, token, 'status', {}, 'null')
+  assert.equal(ok.status, 200)
+  assert.equal(ok.headers.get('access-control-allow-origin'), 'null')
+
+  const crossSite = await rpc(base, token, 'status', {}, 'https://evil.example')
+  assert.equal(crossSite.headers.get('access-control-allow-origin'), null, 'arbitrary origins are never allowed')
 })
 
-test('commands require the per-host token; ui.html serves it via %%FC_TOKEN%% placeholder', () => {
-  assert.ok(index.includes('crypto.randomBytes(16).toString(\'hex\')'))
-  assert.ok(index.includes("replace(/%%FC_TOKEN%%/g, serviceToken)"))
-  assert.ok(index.includes("req.headers['x-fc-token'] !== serviceToken"))
-  assert.ok(html.includes('window.__FC_TOKEN__ = "%%FC_TOKEN%%"'))
-  // the placeholder must not collide with the variable name anymore
-  assert.ok(!index.includes('/__FC_TOKEN__/g'))
-})
-
-test('page sends X-FC-Token header and keeps error banners sticky', () => {
-  assert.ok(page.includes("'X-FC-Token': token || ''"))
-  assert.ok(page.includes('sendCmdWithTokenRefresh(cmd, args)'))
-  assert.ok(page.includes('stickyBanner'))
-  assert.ok(page.includes("stickyBanner = '✗ 命令发送失败：'"))
+test('ui.html is served with real injected token (placeholder replaced) and no-store cache header', async (t) => {
+  const { base } = await startTestService(makeFakeApp(), t)
+  const res = await fetch(base + '/')
+  assert.equal(res.headers.get('cache-control'), 'no-store')
+  const html = await res.text()
+  assert.ok(!html.includes('%%FC_TOKEN%%'), 'placeholder must be substituted on every serve')
+  const token = (html.match(/window\.__FC_TOKEN__ = "([0-9a-f]+)"/) || [])[1]
+  assert.ok(token && token.length >= 32)
+  const wrong = await rpc(base, 'deadbeefdeadbeefdeadbeefdeadbeef', 'status')
+  assert.equal(wrong.status, 403)
 })

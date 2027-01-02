@@ -1,8 +1,11 @@
 {
   "name": "magpie-flclash",
-  "version": "1.0.6",
+  "version": "1.1.0",
   "description": "在 Magpie 内运行的 FlClash 风格代理：内置 mihomo 核心、订阅管理、节点/规则切换，并自动接管 Magpie 全局代理。",
   "type": "module",
+  "dependencies": {
+    "js-yaml": "4.1.0"
+  },
   "main": "./index.mjs",
   "files": ["index.mjs", "lib", "page", "bin", "data", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.md"],
   "keywords": ["magpie", "magpie-plugin", "magpie-page", "clash", "mihomo", "proxy", "flclash"],
